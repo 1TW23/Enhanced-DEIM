@@ -1,0 +1,69 @@
+__include__: [
+  '../deim_dfine/dfine_hgnetv2_n_coco.yml',
+  '../base/deim.yml'
+]
+output_dir: ./output/deim
+
+DEIM:
+  backbone: HGNetv2_Enhanced
+  encoder: HybridEncoder_Enhanced
+
+HGNetv2_Enhanced:
+  agg: 'se'
+  addconv: 'ODConv'
+  pretrained: False
+
+HybridEncoder_Enhanced:
+    version: 'deim'
+    downsample_blocks: 'DRFDown' 
+    fpn_pan_blocks: 'C3k2_wConv'
+    C3k_flag: True
+  
+    in_channels: [ 512, 1024 ]
+    feat_strides: [ 16, 32 ]
+  # intra
+    hidden_dim: 128
+    use_encoder_idx: [ 1 ]
+    dim_feedforward: 512
+  # cross
+    expansion: 0.34
+    depth_mult: 0.5
+
+optimizer:
+  type: AdamW
+  params:
+    -
+      params: '^(?=.*backbone)(?!.*norm|bn).*$'
+      lr: 0.0004
+    -
+      params: '^(?=.*backbone)(?=.*norm|bn).*$'
+      lr: 0.0004
+      weight_decay: 0.
+    -
+      params: '^(?=.*(?:encoder|decoder))(?=.*(?:norm|bn|bias)).*$'
+      weight_decay: 0.
+
+  lr: 0.0008
+  betas: [0.9, 0.999]
+  weight_decay: 0.0001
+
+# Increase to search for the optimal ema
+epoches: 400 # 148 + 12
+
+## Our LR-Scheduler
+flat_epoch: 198   # 4 + epoch // 2, e.g., 40 = 4 + 72 / 2
+no_aug_epoch: 12
+lr_gamma: 1.0
+
+## Our DataAug
+train_dataloader: 
+  dataset: 
+    transforms:
+      policy:
+        epoch: [4, 198, 388]   # list 
+
+  collate_fn:
+    mixup_epochs: [4, 198]
+    stop_epoch: 388
+    base_size_repeat: ~
+
